@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ミニ・スクラッチ風ビジュアルプログラミング</title>
+<style>
+  * { box-sizing: border-box; user-select: none; }
+  body {
+    margin: 0;
+    font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+    background-color: #f0f4f8;
+    color: #333;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+  header {
+    background-color: #4c97ff;
+    color: white;
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  }
+  header h1 { margin: 0; font-size: 1.2rem; }
+  .controls button {
+    border: none;
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-weight: bold;
+    cursor: pointer;
+    font-size: 0.95rem;
+    margin-left: 8px;
+    transition: transform 0.1s;
+  }
+  .controls button:active { transform: scale(0.95); }
+  #btn-run { background-color: #4cbf56; color: white; }
+  #btn-stop { background-color: #ff6680; color: white; }
+  #btn-reset { background-color: #ffab19; color: white; }
+
+  .main-container {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* 左側：ブロックパレット */
+  .palette {
+    width: 260px;
+    background: #ffffff;
+    border-right: 1px solid #d9e3f0;
+    padding: 15px;
+    overflow-y: auto;
+  }
+  .palette h2 { font-size: 0.9rem; color: #575e75; margin-top: 15px; margin-bottom: 8px; }
+  .palette h2:first-child { margin-top: 0; }
+
+  /* 中央：スクリプトエリア */
+  .workspace {
+    flex: 1;
+    background: #f9f9f9;
+    background-image: radial-gradient(#d0d7de 1px, transparent 1px);
+    background-size: 20px 20px;
+    padding: 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .workspace-header {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+  }
+  .workspace-header span { font-size: 0.9rem; color: #666; }
+  #btn-clear {
+    background: #e2e8f0;
+    border: none;
+    padding: 5px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.85rem;
+  }
+
+  /* ブロックのデザイン */
+  .block {
+    padding: 10px 14px;
+    margin-bottom: 6px;
+    border-radius: 8px;
+    color: white;
+    font-weight: bold;
+    font-size: 0.9rem;
+    cursor: grab;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    box-shadow: 0 3px 0 rgba(0,0,0,0.2);
+    position: relative;
+    transition: transform 0.1s;
+  }
+  .block:hover { filter: brightness(1.05); }
+  .block input {
+    width: 48px;
+    border: none;
+    border-radius: 12px;
+    padding: 2px 6px;
+    text-align: center;
+    font-weight: bold;
+    color: #333;
+    outline: none;
+  }
+  .block input[type="text"] { width: 80px; }
+
+  /* カテゴリ色 */
+  .cat-motion { background-color: #4c97ff; }
+  .cat-looks { background-color: #9966ff; }
+  .cat-sound { background-color: #cf63cf; }
+  .cat-control { background-color: #ffab19; }
+
+  /* ワークスペース内のブロック */
+  #script-list {
+    min-height: 300px;
+    width: 100%;
+    padding-bottom: 50px;
+  }
+  .script-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .script-item.active-exec .block {
+    outline: 3px solid #ffea00;
+    transform: scale(1.03);
+  }
+  .del-btn {
+    background: #cbd5e1;
+    color: #333;
+    border: none;
+    border-radius: 50%;
+    width: 22px;
+    height: 22px;
+    font-size: 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .del-btn:hover { background: #ef4444; color: white; }
+  .hat-block {
+    background-color: #ffbf00;
+    border-radius: 18px 18px 8px 8px;
+    padding: 12px 18px;
+    margin-bottom: 6px;
+    cursor: default;
+  }
+
+  /* 右側：ステージ（実行画面） */
+  .stage-area {
+    width: 420px;
+    background: #ffffff;
+    border-left: 1px solid #d9e3f0;
+    padding: 15px;
+    display: flex;
+    flex-direction: column;
+  }
+  #stage {
+    width: 100%;
+    height: 320px;
+    border: 2px solid #d9e3f0;
+    border-radius: 12px;
+    background: #ffffff;
+    position: relative;
+    overflow: hidden;
+    background-image: linear-gradient(#f1f5f9 1px, transparent 1px), linear-gradient(90deg, #f1f5f9 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+  #sprite {
+    position: absolute;
+    width: 60px;
+    height: 60px;
+    left: 165px;
+    top: 130px;
+    transition: left 0.2s linear, top 0.2s linear, transform 0.2s linear;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #speech-bubble {
+    position: absolute;
+    bottom: 65px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: white;
+    border: 2px solid #333;
+    border-radius: 12px;
+    padding: 6px 12px;
+    font-size: 0.85rem;
+    font-weight: bold;
+    white-space: nowrap;
+    display: none;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+    z-index: 10;
+  }
+  #speech-bubble::after {
+    content: "";
+    position: absolute;
+    bottom: -8px;
+    left: 50%;
+    transform: translateX(-50%);
+    border-width: 8px 6px 0;
+    border-style: solid;
+    border-color: #333 transparent transparent transparent;
+  }
+  .status-panel {
+    margin-top: 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 10px;
+    font-size: 0.85rem;
+    display: flex;
+    justify-content: space-around;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🐱 ミニ・スクラッチ風プログラミング</h1>
+  <div class="controls">
+    <button id="btn-run">⚑ 実行する</button>
+    <button id="btn-stop">🛑 止める</button>
+    <button id="btn-reset">↺ 位置リセット</button>
+  </div>
+</header>
+
+<div class="main-container">
+  <!-- パレット -->
+  <div class="palette">
+    <h2>🔵 動き</h2>
+    <div class="block cat-motion" data-type="move">
+      <input type="number" value="30" onclick="event.stopPropagation()"> 歩動かす
+    </div>
+    <div class="block cat-motion" data-type="turnRight">
+      ↻ 右に <input type="number" value="45" onclick="event.stopPropagation()"> 度回す
+    </div>
+    <div class="block cat-motion" data-type="turnLeft">
+      ↺ 左に <input type="number" value="45" onclick="event.stopPropagation()"> 度回す
+    </div>
+    <div class="block cat-motion" data-type="goto">
+      x: <input type="number" value="0" onclick="event.stopPropagation()"> y: <input type="number" value="0" onclick="event.stopPropagation()"> へ行く
+    </div>
+
+    <h2>🟣 見た目</h2>
+    <div class="block cat-looks" data-type="say">
+      「<input type="text" value="こんにちは！" onclick="event.stopPropagation()">」と言う
+    </div>
+    <div class="block cat-looks" data-type="size">
+      大きさを <input type="number" value="20" onclick="event.stopPropagation()"> ずつ変える
+    </div>
+    <div class="block cat-looks" data-type="color">
+      色の効果を <input type="number" value="45" onclick="event.stopPropagation()"> ずつ変える
+    </div>
+
+    <h2>🩷 音</h2>
+    <div class="block cat-sound" data-type="beep">
+      ピコッと音を鳴らす
+    </div>
+
+    <h2>🟠 制御</h2>
+    <div class="block cat-control" data-type="wait">
+      <input type="number" value="1" step="0.5" min="0.1" onclick="event.stopPropagation()"> 秒待つ
+    </div>
+    <div class="block cat-control" data-type="repeatStart">
+      ここから <input type="number" value="4" min="1" onclick="event.stopPropagation()"> 回繰り返す ▼
+    </div>
+    <div class="block cat-control" data-type="repeatEnd">
+      ▲ 繰り返しここまで
+    </div>
+  </div>
+
+  <!-- ワークスペース -->
+  <div class="workspace">
+    <div class="workspace-header">
+      <span>👈 左のブロックを<strong>クリック</strong>して追加（ドラッグで並び替え可）</span>
+      <button id="btn-clear">すべて消す</button>
+    </div>
+
+    <div class="block hat-block">⚑ 実行ボタンが押されたとき</div>
+    <div id="script-list"></div>
+  </div>
+
+  <!-- ステージ -->
+  <div class="stage-area">
+    <div id="stage">
+      <div id="sprite">
+        <div id="speech-bubble"></div>
+        <!-- ネコ風キャラクターSVG -->
+        <svg id="cat-svg" width="60" height="60" viewBox="0 0 100 100">
+          <polygon points="20,35 15,10 40,25" fill="#ff9f1c" stroke="#333" stroke-width="4"/>
+          <polygon points="80,35 85,10 60,25" fill="#ff9f1c" stroke="#333" stroke-width="4"/>
+          <circle cx="50" cy="55" r="35" fill="#ffbf69" stroke="#333" stroke-width="4"/>
+          <circle cx="38" cy="48" r="5" fill="#333"/>
+          <circle cx="62" cy="48" r="5" fill="#333"/>
+          <polygon points="46,58 54,58 50,64" fill="#ff6680"/>
+          <path d="M 40 68 Q 50 76 60 68" stroke="#333" stroke-width="3" fill="none"/>
+          <line x1="15" y1="55" x2="30" y2="57" stroke="#333" stroke-width="3"/>
+          <line x1="15" y1="65" x2="30" y2="63" stroke="#333" stroke-width="3"/>
+          <line x1="85" y1="55" x2="70" y2="57" stroke="#333" stroke-width="3"/>
+          <line x1="85" y1="65" x2="70" y2="63" stroke="#333" stroke-width="3"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="status-panel">
+      <div>X座標: <strong id="stat-x">0</strong></div>
+      <div>Y座標: <strong id="stat-y">0</strong></div>
+      <div>向き: <strong id="stat-dir">90</strong>°</div>
+      <div>大きさ: <strong id="stat-size">100</strong>%</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const paletteBlocks = document.querySelectorAll('.palette .block');
+  const scriptList = document.getElementById('script-list');
+  const sprite = document.getElementById('sprite');
+  const catSvg = document.getElementById('cat-svg');
+  const bubble = document.getElementById('speech-bubble');
+  const stage = document.getElementById('stage');
+
+  let state = { x: 0, y: 0, dir: 90, size: 100, hue: 0 };
+  let isRunning = false;
+  let audioCtx = null;
+
+  // 音再生（Web Audio API）
+  function playBeep() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); // ド
+    osc.frequency.exponentialRampToValueAtTime(1046.5, audioCtx.currentTime + 0.12);
+    gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.15);
+  }
+
+  // スプライトの見た目更新
+  function updateSpriteView() {
+    const centerX = stage.clientWidth / 2 - 30;
+    const centerY = stage.clientHeight / 2 - 30;
+    sprite.style.left = (centerX + state.x) + 'px';
+    sprite.style.top = (centerY - state.y) + 'px';
+    const scale = state.size / 100;
+    const rot = state.dir - 90;
+    catSvg.style.transform = `rotate(${rot}deg) scale(${scale})`;
+    catSvg.style.filter = `hue-rotate(${state.hue}deg)`;
+
+    document.getElementById('stat-x').textContent = Math.round(state.x);
+    document.getElementById('stat-y').textContent = Math.round(state.y);
+    document.getElementById('stat-dir').textContent = Math.round(state.dir);
+    document.getElementById('stat-size').textContent = Math.round(state.size);
+  }
+
+  function resetSprite() {
+    state = { x: 0, y: 0, dir: 90, size: 100, hue: 0 };
+    bubble.style.display = 'none';
+    updateSpriteView();
+  }
+
+  // ワークスペースにブロック追加
+  function addBlockToWorkspace(paletteEl) {
+    const item = document.createElement('div');
+    item.className = 'script-item';
+    item.draggable = true;
+
+    const clone = paletteEl.cloneNode(true);
+    const delBtn = document.createElement('button');
+    delBtn.className = 'del-btn';
+    delBtn.textContent = '×';
+    delBtn.onclick = () => item.remove();
+
+    item.appendChild(clone);
+    item.appendChild(delBtn);
+    scriptList.appendChild(item);
+    setupDragAndDrop(item);
+  }
+
+  paletteBlocks.forEach(block => {
+    block.addEventListener('click', () => addBlockToWorkspace(block));
+  });
+
+  // ドラッグ＆ドロップで並び替え
+  let draggedItem = null;
+  function setupDragAndDrop(item) {
+    item.addEventListener('dragstart', () => {
+      draggedItem = item;
+      setTimeout(() => item.style.opacity = '0.5', 0);
+    });
+    item.addEventListener('dragend', () => {
+      draggedItem = null;
+      item.style.opacity = '1';
+    });
+    item.addEventListener('dragover', (e) => e.preventDefault());
+    item.addEventListener('drop', (e) => {
+      e.preventDefault();
+      if (draggedItem && draggedItem !== item) {
+        const items = [...scriptList.children];
+        const draggedIdx = items.indexOf(draggedItem);
+        const targetIdx = items.indexOf(item);
+        if (draggedIdx < targetIdx) {
+          item.after(draggedItem);
+        } else {
+          item.before(draggedItem);
+        }
+      }
+    });
+  }
+
+  const sleep = (ms) => new Promise(res => setTimeout(res, ms));
+
+  // スクリプト実行エンジン
+  async function runScript() {
+    if (isRunning) return;
+    isRunning = true;
+    const items = [...scriptList.children];
+    let loopStack = [];
+
+    for (let i = 0; i < items.length; i++) {
+      if (!isRunning) break;
+      const item = items[i];
+      const block = item.querySelector('.block');
+      const type = block.dataset.type;
+      const inputs = block.querySelectorAll('input');
+
+      item.classList.add('active-exec');
+
+      if (type === 'move') {
+        const steps = Number(inputs[0].value) || 0;
+        const rad = (state.dir - 90) * Math.PI / 180;
+        state.x += Math.cos(rad) * steps;
+        state.y -= Math.sin(rad) * steps;
+        updateSpriteView();
+        await sleep(220);
+      } else if (type === 'turnRight') {
+        state.dir = (state.dir + (Number(inputs[0].value) || 0)) % 360;
+        updateSpriteView();
+        await sleep(220);
+      } else if (type === 'turnLeft') {
+        state.dir = (state.dir - (Number(inputs[0].value) || 0) + 360) % 360;
+        updateSpriteView();
+        await sleep(220);
+      } else if (type === 'goto') {
+        state.x = Number(inputs[0].value) || 0;
+        state.y = Number(inputs[1].value) || 0;
+        updateSpriteView();
+        await sleep(220);
+      } else if (type === 'say') {
+        bubble.textContent = inputs[0].value;
+        bubble.style.display = 'block';
+        await sleep(300);
+      } else if (type === 'size') {
+        state.size = Math.max(10, state.size + (Number(inputs[0].value) || 0));
+        updateSpriteView();
+        await sleep(200);
+      } else if (type === 'color') {
+        state.hue = (state.hue + (Number(inputs[0].value) || 0)) % 360;
+        updateSpriteView();
+        await sleep(200);
+      } else if (type === 'beep') {
+        playBeep();
+        await sleep(200);
+      } else if (type === 'wait') {
+        const sec = Math.max(0.05, Number(inputs[0].value) || 1);
+        await sleep(sec * 1000);
+      } else if (type === 'repeatStart') {
+        const count = Math.max(1, Number(inputs[0].value) || 1);
+        loopStack.push({ startIndex: i, remaining: count });
+      } else if (type === 'repeatEnd') {
+        if (loopStack.length > 0) {
+          const currentLoop = loopStack[loopStack.length - 1];
+          currentLoop.remaining--;
+          if (currentLoop.remaining > 0) {
+            i = currentLoop.startIndex;
+          } else {
+            loopStack.pop();
+          }
+        }
+      }
+
+      item.classList.remove('active-exec');
+    }
+
+    isRunning = false;
+  }
+
+  document.getElementById('btn-run').addEventListener('click', runScript);
+  document.getElementById('btn-stop').addEventListener('click', () => {
+    isRunning = false;
+    document.querySelectorAll('.script-item').forEach(el => el.classList.remove('active-exec'));
+  });
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    isRunning = false;
+    resetSprite();
+  });
+  document.getElementById('btn-clear').addEventListener('click', () => {
+    isRunning = false;
+    scriptList.innerHTML = '';
+  });
+
+  // 初期サンプルブロックを配置（四角形を描く動き）
+  window.addEventListener('DOMContentLoaded', () => {
+    resetSprite();
+    const sampleIndices = [8, 0, 1, 9, 4, 7]; // 繰り返し開始 -> 動く -> 回す -> 繰り返し終了 -> 言う -> 音
+    sampleIndices.forEach(idx => addBlockToWorkspace(paletteBlocks[idx]));
+  });
+</script>
+</body>
+</html>
